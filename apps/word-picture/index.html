@@ -156,14 +156,23 @@
         { word: "TÅG", emoji: "🚂" },
       ];
       const ROWS = ["QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM"];
-      const positiveMessages = [
-        "Bra jobbat! Du klarar det!",
-        "Snyggt! Fortsätt så!",
-        "Toppen! Du är på rätt väg!",
-        "Härligt! Du klarar det!",
-        "Imponerande! Fortsätt så!",
-        "Bra kämpat! Du klarar det!",
-      ];
+      const positiveMessages = {
+        high: [
+          "Imponerande! Fortsätt så!",
+          "Toppen! Du är på rätt väg!",
+          "Snyggt! Du klarar det!",
+        ],
+        medium: [
+          "Bra jobbat! Du klarar det!",
+          "Härligt! Fortsätt så!",
+          "Bra kämpat! Du klarar det!",
+        ],
+        low: [
+          "Bra försök! Du klarar det!",
+          "Övning ger färdighet!",
+          "Ge inte upp! Du klarar det!",
+        ],
+      };
       let deck = shuffled(words);
       let index = 0;
       let solved = false;
@@ -331,9 +340,9 @@
         render();
       }
 
-      function randomPositiveMessage() {
-        const choices = positiveMessages.filter((message) => message !== lastPositiveMessage);
-        const message = choices[Math.floor(Math.random() * choices.length)] || positiveMessages[0];
+      function randomPositiveMessage(messages) {
+        const choices = messages.filter((message) => message !== lastPositiveMessage);
+        const message = choices[Math.floor(Math.random() * choices.length)] || messages[0];
         lastPositiveMessage = message;
         return message;
       }
@@ -343,7 +352,9 @@
         gameContent.hidden = true;
         endScreen.hidden = false;
         endResult.textContent = `Du klarade ${correctCount} av ${deck.length} ord.`;
-        endMessage.textContent = randomPositiveMessage();
+        const ratio = correctCount / deck.length;
+        const category = ratio >= 0.8 ? "high" : ratio >= 0.5 ? "medium" : "low";
+        endMessage.textContent = randomPositiveMessage(positiveMessages[category]);
         playAgainBtn.focus();
       }
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
-    <title>Bokstavsspelet</title>
+    <title>Bokstavsspelen</title>
     <style>
       :root {
         font-family: system-ui, sans-serif;
@@ -125,6 +125,8 @@
         font-family: inherit;
       }
       .sub { color: #94a3b8; font-size: 0.85rem; max-width: 22rem; }
+      .sub-line { display: block; margin-bottom: 0.35rem; }
+      .sub-line:last-child { margin-bottom: 0; }
       #flash {
         position: fixed;
         top: 42%; left: 50%;
@@ -160,14 +162,14 @@
   </head>
   <body>
     <div id="menu">
-      <h1 style="font-size:1.4rem; margin:0;">Bokstavsspelet</h1>
+      <h1 style="font-size:1.4rem; margin:0;">Bokstavsspelen</h1>
       <button class="mode" id="btnSeq">A till Ö</button>
       <button class="mode" id="btnHidden">Gissa bokstaven</button>
       <button class="mode" id="btnRandom">Slumpvis bokstav</button>
       <p class="sub">
-        A till Ö: bokstäverna ligger i ordning och markeringen vandrar från A till Ö.<br>
-        Gissa bokstaven: likadant, men bokstaven visas bara som en tom ruta.<br>
-        Slumpvis bokstav: en slumpmässig bokstav väljs och visas bara ibland.
+        <span class="sub-line">A till Ö: bokstäverna ligger i ordning och markeringen vandrar från A till Ö.</span>
+        <span class="sub-line">Gissa bokstaven: likadant, men bokstaven visas bara som en tom ruta.</span>
+        <span class="sub-line">Slumpvis bokstav: en slumpmässig bokstav väljs och visas bara ibland.</span>
       </p>
     </div>
 

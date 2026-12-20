@@ -88,6 +88,7 @@
       #endScreen { text-align: center; }
       #endScreen h2 { font-size: 1.8rem; margin: 0 0 0.5rem; }
       #endResult { font-size: 1.2rem; color: #f8fafc; }
+      #endMessage { color: #22c55e; font-weight: 700; }
       #hintFlash {
         position: absolute;
         top: 0;
@@ -134,7 +135,7 @@
       <section id="endScreen" hidden>
         <h2>Klart!</h2>
         <p id="endResult"></p>
-        <p>Bra jobbat! Du klarar det!</p>
+        <p id="endMessage"></p>
         <div class="actions">
           <button type="button" id="playAgainBtn">Testa igen</button>
           <button type="button" class="secondary" id="endBackBtn">← TILLBAKA</button>
@@ -155,6 +156,14 @@
         { word: "TÅG", emoji: "🚂" },
       ];
       const ROWS = ["QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM"];
+      const positiveMessages = [
+        "Bra jobbat! Du klarar det!",
+        "Snyggt! Fortsätt så!",
+        "Toppen! Du är på rätt väg!",
+        "Härligt! Du klarar det!",
+        "Imponerande! Fortsätt så!",
+        "Bra kämpat! Du klarar det!",
+      ];
       let deck = shuffled(words);
       let index = 0;
       let solved = false;
@@ -162,9 +171,11 @@
       let correctCount = 0;
       let values = ["", "", ""];
       let activeIndex = 0;
+      let lastPositiveMessage = "";
       const gameContent = document.getElementById("gameContent");
       const endScreen = document.getElementById("endScreen");
       const endResult = document.getElementById("endResult");
+      const endMessage = document.getElementById("endMessage");
       const playAgainBtn = document.getElementById("playAgainBtn");
       const endBackBtn = document.getElementById("endBackBtn");
       const picture = document.getElementById("picture");
@@ -320,11 +331,19 @@
         render();
       }
 
+      function randomPositiveMessage() {
+        const choices = positiveMessages.filter((message) => message !== lastPositiveMessage);
+        const message = choices[Math.floor(Math.random() * choices.length)] || positiveMessages[0];
+        lastPositiveMessage = message;
+        return message;
+      }
+
       function showEndScreen() {
         hideHintFlash();
         gameContent.hidden = true;
         endScreen.hidden = false;
         endResult.textContent = `Du klarade ${correctCount} av ${deck.length} ord.`;
+        endMessage.textContent = randomPositiveMessage();
         playAgainBtn.focus();
       }
 

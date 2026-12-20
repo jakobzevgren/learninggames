@@ -4,7 +4,7 @@ A collection of small, browser-based educational games.
 
 ## Games
 
-- [Bokstavsspelen](apps/letter-quest/index.html): follow the letters A to Ö, guess hidden letters, or play a random mixed round.
+- [Bokstavsspelen](https://jakobzevgren.github.io/learninggames/apps/letter-quest/index.html): follow the letters A to Ö, guess hidden letters, or play a random mixed round.
 
 ## Project structure
 

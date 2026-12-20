@@ -34,6 +34,7 @@
         line-height: 1;
         margin: 1rem auto;
       }
+      #progress { margin: 0.5rem 0; }
       .letters { display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 1rem; }
       .letter-box {
         width: 3.2rem;
@@ -114,6 +115,7 @@
         <h1>Gissa ordet</h1>
         <p>Vilket ord med tre bokstäver visas på bilden?</p>
         <div class="picture" id="picture" role="img" aria-label="Bild att gissa"></div>
+        <p id="progress"></p>
         <div class="letters">
           <div class="letter-box" id="box1"></div>
           <div class="letter-box" id="box2"></div>
@@ -126,8 +128,9 @@
         <p id="feedback" aria-live="polite"></p>
         <div class="actions">
           <button type="button" class="secondary" id="hintBtn">Ledtråd</button>
-          <button type="button" class="secondary" id="deleteBtn">Radera</button>
+          <button type="button" class="secondary" id="deleteBtn">Ta bort</button>
           <button type="button" class="secondary" id="resetBtn">Prova igen</button>
+          <button type="button" class="secondary" id="nextBtn" disabled>Nästa ord</button>
         </div>
       </div>
       <section id="endScreen" hidden>
@@ -154,6 +157,7 @@
         { word: "TÅG", emoji: "🚂" },
       ];
       const ROWS = ["QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM"];
+      let deck = shuffled(words);
       let index = 0;
       let solved = false;
       let evaluated = false;
@@ -166,13 +170,24 @@
       const playAgainBtn = document.getElementById("playAgainBtn");
       const endBackBtn = document.getElementById("endBackBtn");
       const picture = document.getElementById("picture");
+      const progress = document.getElementById("progress");
       const boxes = [1, 2, 3].map((number) => document.getElementById("box" + number));
       const kbEl = document.getElementById("kb");
       const feedback = document.getElementById("feedback");
       const hintFlash = document.getElementById("hintFlash");
       const hintBtn = document.getElementById("hintBtn");
       const deleteBtn = document.getElementById("deleteBtn");
-      const nextBtn = document.getElementById("resetBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const nextBtn = document.getElementById("nextBtn");
+
+      function shuffled(items) {
+        const result = items.slice();
+        for (let i = result.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [result[i], result[j]] = [result[j], result[i]];
+        }
+        return result;
+      }
 
       function clearFeedback() {
         feedback.textContent = "";
@@ -190,19 +205,21 @@
         hintFlash.classList.add("show");
       }
 
-      function resetNextButton() {
+      function resetEvaluation() {
         evaluated = false;
-        nextBtn.textContent = "Prova igen";
+        nextBtn.disabled = true;
         nextBtn.classList.remove("highlight");
         nextBtn.classList.add("secondary");
+        nextBtn.textContent = index === deck.length - 1 ? "Slut" : "Nästa ord";
         hintBtn.disabled = false;
-        hintBtn.classList.remove("highlight");
-        hintBtn.classList.add("secondary");
         deleteBtn.disabled = false;
+        resetBtn.disabled = false;
       }
 
       function render() {
-        const expected = words[index].word;
+        const expected = deck[index].word;
+        const allFilled = values.every((value) => value);
+        const hasWrong = values.some((value, i) => value && value !== expected[i]);
         boxes.forEach((box, boxIndex) => {
           box.className = "letter-box";
           if (values[boxIndex]) {
@@ -213,14 +230,22 @@
           }
           if (boxIndex === activeIndex && !solved) box.classList.add("active");
         });
-        const hasWrong = values.some((value, i) => value && value !== expected[i]);
-        if (hasWrong && !solved) {
-          hintBtn.disabled = false;
-          hintBtn.classList.remove("secondary");
-          hintBtn.classList.add("highlight");
-        } else if (!solved) {
-          hintBtn.classList.remove("highlight");
-          hintBtn.classList.add("secondary");
+        if (!solved) {
+          if (allFilled && hasWrong) {
+            resetBtn.classList.remove("secondary");
+            resetBtn.classList.add("highlight");
+          } else {
+            resetBtn.classList.remove("highlight");
+            resetBtn.classList.add("secondary");
+          }
+          if (hasWrong) {
+            hintBtn.disabled = false;
+            hintBtn.classList.remove("secondary");
+            hintBtn.classList.add("highlight");
+          } else {
+            hintBtn.classList.remove("highlight");
+            hintBtn.classList.add("secondary");
+          }
         }
       }
 
@@ -233,35 +258,41 @@
           return;
         }
         evaluated = true;
-        if (guess === words[index].word) {
-          solved = true;
-          correctCount++;
-          render();
-          feedback.textContent = `Rätt! Ordet är ${words[index].word}.`;
+        const isCorrect = guess === deck[index].word;
+        solved = isCorrect;
+        if (isCorrect) correctCount++;
+        render();
+        if (isCorrect) {
+          feedback.textContent = `Rätt! Ordet är ${deck[index].word}.`;
           feedback.className = "success";
           hintBtn.disabled = true;
           hintBtn.classList.remove("highlight");
           hintBtn.classList.add("secondary");
           deleteBtn.disabled = true;
+          resetBtn.disabled = true;
+          resetBtn.classList.remove("highlight");
+          resetBtn.classList.add("secondary");
           nextBtn.classList.remove("secondary");
           nextBtn.classList.add("highlight");
         } else {
-          solved = false;
           feedback.textContent = "Försök igen. Du klarar det!";
           feedback.className = "error";
           hintBtn.disabled = false;
           hintBtn.classList.remove("secondary");
           hintBtn.classList.add("highlight");
+          deleteBtn.disabled = false;
+          resetBtn.disabled = false;
           nextBtn.classList.remove("highlight");
           nextBtn.classList.add("secondary");
         }
-        nextBtn.textContent = index === words.length - 1 ? "Slut" : "Nästa ord";
+        nextBtn.disabled = false;
+        nextBtn.textContent = index === deck.length - 1 ? "Slut" : "Nästa ord";
         nextBtn.focus();
       }
 
       function pressLetter(letter) {
         if (solved) return;
-        if (evaluated) resetNextButton();
+        if (evaluated) resetEvaluation();
         values[activeIndex] = letter;
         activeIndex = Math.min(activeIndex + 1, boxes.length - 1);
         hideHintFlash();
@@ -272,7 +303,7 @@
 
       function deleteLetter() {
         if (solved) return;
-        if (evaluated) resetNextButton();
+        if (evaluated) resetEvaluation();
         for (let i = values.length - 1; i >= 0; i--) {
           if (values[i]) {
             values[i] = "";
@@ -289,7 +320,7 @@
         values = ["", "", ""];
         activeIndex = 0;
         solved = false;
-        resetNextButton();
+        resetEvaluation();
         hideHintFlash();
         clearFeedback();
         render();
@@ -297,7 +328,7 @@
 
       function showHint() {
         if (solved) return;
-        const expected = words[index].word;
+        const expected = deck[index].word;
         let boxIndex = -1;
         if (values[activeIndex] && values[activeIndex] !== expected[activeIndex]) {
           boxIndex = activeIndex;
@@ -318,10 +349,11 @@
 
       function showWord() {
         solved = false;
-        picture.textContent = words[index].emoji;
+        picture.textContent = deck[index].emoji;
+        progress.textContent = `Ord ${index + 1} av ${deck.length}`;
         values = ["", "", ""];
         activeIndex = 0;
-        resetNextButton();
+        resetEvaluation();
         hideHintFlash();
         clearFeedback();
         render();
@@ -331,11 +363,12 @@
         hideHintFlash();
         gameContent.hidden = true;
         endScreen.hidden = false;
-        endResult.textContent = `Du klarade ${correctCount} av ${words.length} ord.`;
+        endResult.textContent = `Du klarade ${correctCount} av ${deck.length} ord.`;
         playAgainBtn.focus();
       }
 
       function playAgain() {
+        deck = shuffled(words);
         index = 0;
         correctCount = 0;
         endScreen.hidden = true;
@@ -364,7 +397,7 @@
       boxes.forEach((box, boxIndex) => {
         box.addEventListener("click", () => {
           if (solved) return;
-          if (evaluated) resetNextButton();
+          if (evaluated) resetEvaluation();
           activeIndex = boxIndex;
           hideHintFlash();
           clearFeedback();
@@ -374,16 +407,14 @@
 
       document.getElementById("hintBtn").addEventListener("click", showHint);
       document.getElementById("deleteBtn").addEventListener("click", deleteLetter);
+      resetBtn.addEventListener("click", clearAll);
       nextBtn.addEventListener("click", () => {
-        if (evaluated) {
-          if (index === words.length - 1) {
-            showEndScreen();
-          } else {
-            index++;
-            showWord();
-          }
+        if (nextBtn.disabled || !evaluated) return;
+        if (index === deck.length - 1) {
+          showEndScreen();
         } else {
-          clearAll();
+          index++;
+          showWord();
         }
       });
       playAgainBtn.addEventListener("click", playAgain);

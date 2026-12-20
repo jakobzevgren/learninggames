@@ -84,6 +84,9 @@
       #feedback { min-height: 1.5rem; margin: 0.5rem 0; font-weight: 700; }
       #feedback.success { color: #22c55e; }
       #feedback.error { color: #ef4444; }
+      #endScreen { text-align: center; }
+      #endScreen h2 { font-size: 1.8rem; margin: 0 0 0.5rem; }
+      #endResult { font-size: 1.2rem; color: #f8fafc; }
       #hintFlash {
         position: absolute;
         top: -3rem;
@@ -105,25 +108,36 @@
   </head>
   <body>
     <main>
-      <a class="back" href="../../index.html">← TILLBAKA</a>
-      <h1>Gissa ordet</h1>
-      <p>Vilket ord med tre bokstäver visas på bilden?</p>
-      <div class="picture" id="picture" role="img" aria-label="Bild att gissa"></div>
-      <div class="letters">
-        <div class="letter-box" id="box1"></div>
-        <div class="letter-box" id="box2"></div>
-        <div class="letter-box" id="box3"></div>
+      <div id="gameContent">
+        <a class="back" href="../../index.html">← TILLBAKA</a>
+        <h1>Gissa ordet</h1>
+        <p>Vilket ord med tre bokstäver visas på bilden?</p>
+        <div class="picture" id="picture" role="img" aria-label="Bild att gissa"></div>
+        <div class="letters">
+          <div class="letter-box" id="box1"></div>
+          <div class="letter-box" id="box2"></div>
+          <div class="letter-box" id="box3"></div>
+        </div>
+        <div class="keyboard-wrap">
+          <div id="kb"></div>
+          <div id="hintFlash" aria-hidden="true"></div>
+        </div>
+        <p id="feedback" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" class="secondary" id="hintBtn">Ledtråd</button>
+          <button type="button" class="secondary" id="deleteBtn">Radera</button>
+          <button type="button" class="secondary" id="resetBtn">Prova igen</button>
+        </div>
       </div>
-      <div class="keyboard-wrap">
-        <div id="kb"></div>
-        <div id="hintFlash" aria-hidden="true"></div>
-      </div>
-      <p id="feedback" aria-live="polite"></p>
-      <div class="actions">
-        <button type="button" class="secondary" id="hintBtn">Ledtråd</button>
-        <button type="button" class="secondary" id="deleteBtn">Radera</button>
-        <button type="button" class="secondary" id="resetBtn">Prova igen</button>
-      </div>
+      <section id="endScreen" hidden>
+        <h2>Klart!</h2>
+        <p id="endResult"></p>
+        <p>Bra jobbat! Du klarar det!</p>
+        <div class="actions">
+          <button type="button" id="playAgainBtn">Testa igen</button>
+          <button type="button" class="secondary" id="endBackBtn">← TILLBAKA</button>
+        </div>
+      </section>
     </main>
     <script>
       const words = [
@@ -141,8 +155,15 @@
       const ROWS = ["QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM"];
       let index = 0;
       let solved = false;
+      let evaluated = false;
+      let correctCount = 0;
       let values = ["", "", ""];
       let activeIndex = 0;
+      const gameContent = document.getElementById("gameContent");
+      const endScreen = document.getElementById("endScreen");
+      const endResult = document.getElementById("endResult");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+      const endBackBtn = document.getElementById("endBackBtn");
       const picture = document.getElementById("picture");
       const boxes = [1, 2, 3].map((number) => document.getElementById("box" + number));
       const kbEl = document.getElementById("kb");
@@ -168,6 +189,15 @@
         hintFlash.classList.add("show");
       }
 
+      function resetNextButton() {
+        evaluated = false;
+        nextBtn.textContent = "Prova igen";
+        nextBtn.classList.remove("highlight");
+        nextBtn.classList.add("secondary");
+        hintBtn.disabled = false;
+        deleteBtn.disabled = false;
+      }
+
       function render() {
         const expected = words[index].word;
         boxes.forEach((box, boxIndex) => {
@@ -183,13 +213,17 @@
       }
 
       function evaluate() {
-        if (solved) return;
+        if (evaluated) return;
         const guess = values.join("");
         if (guess.length < 3) {
           feedback.textContent = "Fyll i alla tre bokstäverna.";
           feedback.className = "error";
-        } else if (guess === words[index].word) {
+          return;
+        }
+        evaluated = true;
+        if (guess === words[index].word) {
           solved = true;
+          correctCount++;
           render();
           feedback.textContent = `Rätt! Ordet är ${words[index].word}.`;
           feedback.className = "success";
@@ -197,16 +231,20 @@
           deleteBtn.disabled = true;
           nextBtn.classList.remove("secondary");
           nextBtn.classList.add("highlight");
-          nextBtn.textContent = "Nästa ord";
-          nextBtn.focus();
         } else {
-          feedback.textContent = "Fel! Försök igen.";
+          solved = false;
+          feedback.textContent = "Försök igen. Du klarar det!";
           feedback.className = "error";
+          nextBtn.classList.remove("highlight");
+          nextBtn.classList.add("secondary");
         }
+        nextBtn.textContent = index === words.length - 1 ? "Slut" : "Nästa ord";
+        nextBtn.focus();
       }
 
       function pressLetter(letter) {
         if (solved) return;
+        if (evaluated) resetNextButton();
         values[activeIndex] = letter;
         activeIndex = Math.min(activeIndex + 1, boxes.length - 1);
         hideHintFlash();
@@ -217,6 +255,7 @@
 
       function deleteLetter() {
         if (solved) return;
+        if (evaluated) resetNextButton();
         for (let i = values.length - 1; i >= 0; i--) {
           if (values[i]) {
             values[i] = "";
@@ -232,6 +271,8 @@
       function clearAll() {
         values = ["", "", ""];
         activeIndex = 0;
+        solved = false;
+        resetNextButton();
         hideHintFlash();
         clearFeedback();
         render();
@@ -239,7 +280,14 @@
 
       function showHint() {
         if (solved) return;
-        const boxIndex = values.findIndex((value) => !value);
+        const expected = words[index].word;
+        let boxIndex = -1;
+        if (values[activeIndex] && values[activeIndex] !== expected[activeIndex]) {
+          boxIndex = activeIndex;
+        } else {
+          boxIndex = values.findIndex((value, i) => value && value !== expected[i]);
+          if (boxIndex === -1) boxIndex = values.findIndex((value) => !value);
+        }
         if (boxIndex === -1) {
           feedback.textContent = "Alla rutor är fyllda.";
           feedback.className = "error";
@@ -248,7 +296,7 @@
         clearFeedback();
         activeIndex = boxIndex;
         render();
-        showHintFlash(words[index].word[boxIndex]);
+        showHintFlash(expected[boxIndex]);
       }
 
       function showWord() {
@@ -256,14 +304,26 @@
         picture.textContent = words[index].emoji;
         values = ["", "", ""];
         activeIndex = 0;
-        hintBtn.disabled = false;
-        deleteBtn.disabled = false;
-        nextBtn.classList.remove("highlight");
-        nextBtn.classList.add("secondary");
+        resetNextButton();
         hideHintFlash();
         clearFeedback();
-        nextBtn.textContent = "Prova igen";
         render();
+      }
+
+      function showEndScreen() {
+        hideHintFlash();
+        gameContent.hidden = true;
+        endScreen.hidden = false;
+        endResult.textContent = `Du klarade ${correctCount} av ${words.length} ord.`;
+        playAgainBtn.focus();
+      }
+
+      function playAgain() {
+        index = 0;
+        correctCount = 0;
+        endScreen.hidden = true;
+        gameContent.hidden = false;
+        showWord();
       }
 
       function buildKeyboard() {
@@ -287,6 +347,7 @@
       boxes.forEach((box, boxIndex) => {
         box.addEventListener("click", () => {
           if (solved) return;
+          if (evaluated) resetNextButton();
           activeIndex = boxIndex;
           hideHintFlash();
           clearFeedback();
@@ -297,13 +358,19 @@
       document.getElementById("hintBtn").addEventListener("click", showHint);
       document.getElementById("deleteBtn").addEventListener("click", deleteLetter);
       nextBtn.addEventListener("click", () => {
-        if (solved) {
-          index = (index + 1) % words.length;
-          showWord();
+        if (evaluated) {
+          if (index === words.length - 1) {
+            showEndScreen();
+          } else {
+            index++;
+            showWord();
+          }
         } else {
           clearAll();
         }
       });
+      playAgainBtn.addEventListener("click", playAgain);
+      endBackBtn.addEventListener("click", () => { window.location.href = "../../index.html"; });
 
       buildKeyboard();
       showWord();

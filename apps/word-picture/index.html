@@ -91,7 +91,7 @@
       #hintFlash {
         position: absolute;
         top: 0;
-        left: 0;
+        left: 50%;
         transform: translate(-50%, 50%);
         font-size: 4rem;
         font-weight: 800;
@@ -100,10 +100,10 @@
         opacity: 0;
         z-index: 10;
       }
-      #hintFlash.show { animation: hintSlide 1.2s ease-out; }
-      @keyframes hintSlide {
-        0% { opacity: 1; left: 0%; transform: translate(-50%, 50%) scale(0.8); }
-        100% { opacity: 0; left: 100%; transform: translate(-50%, 50%) scale(1.4); }
+      #hintFlash.show { animation: hintPop 1.2s ease-out; }
+      @keyframes hintPop {
+        0% { opacity: 1; transform: translate(-50%, 50%) scale(0.8); }
+        100% { opacity: 0; transform: translate(-50%, 50%) scale(1.4); }
       }
     </style>
   </head>
@@ -287,13 +287,7 @@
       function deleteLetter() {
         if (solved) return;
         if (evaluated) resetEvaluation();
-        for (let i = values.length - 1; i >= 0; i--) {
-          if (values[i]) {
-            values[i] = "";
-            activeIndex = i;
-            break;
-          }
-        }
+        if (values[activeIndex]) values[activeIndex] = "";
         hideHintFlash();
         clearFeedback();
         render();
@@ -302,13 +296,7 @@
       function showHint() {
         if (solved) return;
         const expected = deck[index].word;
-        let boxIndex = -1;
-        if (values[activeIndex] && values[activeIndex] !== expected[activeIndex]) {
-          boxIndex = activeIndex;
-        } else {
-          boxIndex = values.findIndex((value, i) => value && value !== expected[i]);
-          if (boxIndex === -1) boxIndex = values.findIndex((value) => !value);
-        }
+        const boxIndex = values.findIndex((value, i) => value !== expected[i]);
         if (boxIndex === -1) {
           feedback.textContent = "Alla rutor är fyllda.";
           feedback.className = "error";

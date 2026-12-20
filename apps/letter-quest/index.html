@@ -152,11 +152,11 @@
       <h1 style="font-size:1.4rem; margin:0;">Letter Quest</h1>
       <button class="mode" id="btnSeq">A till Ö</button>
       <button class="mode" id="btnHidden">Gissa bokstaven</button>
-      <button class="mode" id="btnRandom">Spel 3: Slumpmässigt</button>
+      <button class="mode" id="btnRandom">Chansa bokstaven</button>
       <p class="sub">
         A till Ö: bokstäverna ligger i ordning och markeringen vandrar från A till Ö.
         Gissa bokstaven: likadant, men bokstaven visas bara som en tom ruta.
-        Spel 3: Slumpmässigt: en slumpmässig bokstav väljs och visas bara ibland.
+        Chansa bokstaven: en slumpmässig bokstav väljs och visas bara ibland.
       </p>
     </div>
 
@@ -185,7 +185,7 @@
       const MODE_TITLES = {
         seq: "A till Ö",
         hidden: "Gissa bokstaven",
-        random: "Spel 3: Slumpmässigt",
+        random: "Chansa bokstaven",
       };
       let state = null;
       let uiToken = 0; // invalidates stale timeouts after leaving a game

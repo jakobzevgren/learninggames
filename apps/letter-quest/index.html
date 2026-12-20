@@ -2,7 +2,7 @@
 <html lang="sv">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Letter Quest</title>
     <style>
       :root {
@@ -12,7 +12,7 @@
         touch-action: manipulation;
       }
       * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; }
+      html, body { margin: 0; height: 100dvh; }
       body {
         background: #0f172a;
         display: flex;
@@ -22,71 +22,74 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      h1 { font-size: 1.1rem; margin: 0.4rem 0 0; letter-spacing: 0.05em; }
-      #hud {
+      #topbar {
+        width: 100%;
+        max-width: 640px;
         display: flex;
-        gap: 1rem;
-        font-size: 0.85rem;
-        color: #94a3b8;
-        margin: 0.25rem 0;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.4rem 0.6rem;
       }
-      #hud b { color: #f8fafc; }
-      #back {
-        align-self: flex-start;
-        margin: 0.4rem;
+      #backBtn {
         border: 0;
-        background: transparent;
-        color: #fbbf24;
+        border-radius: 8px;
+        background: #334155;
+        color: #f1f5f9;
         font-size: 2.5rem;
         line-height: 1;
-        padding: 0.3rem 0.8rem;
-        cursor: pointer;
+        padding: 0.2rem 0.6rem;
+        font-family: inherit;
       }
-      #back:active { color: #f8fafc; }
+      #topbar h1 { font-size: 1rem; margin: 0; font-weight: 600; }
+      #hud { margin-left: auto; font-size: 0.8rem; color: #94a3b8; }
+      #hud b { color: #f8fafc; }
       #grid {
         display: grid;
-        gap: 6px;
-        padding: 6px;
+        gap: 5px;
+        padding: 4px;
         flex: 1;
         width: 100%;
-        max-width: 560px;
+        max-width: 640px;
       }
       .cell {
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 10px;
+        border-radius: 9px;
         background: #1e293b;
         color: #64748b;
         font-weight: 700;
-        font-size: clamp(1rem, 6vw, 1.6rem);
+        font-size: clamp(0.9rem, 5vw, 1.4rem);
         transition: background 0.12s, color 0.12s, transform 0.12s;
       }
       .cell.lit {
         background: #fbbf24;
         color: #78350f;
-        transform: scale(1.06);
+        transform: scale(1.08);
         box-shadow: 0 0 14px #fbbf24aa;
       }
-      .cell.ok { background: #22c55e; color: #052e16; }
+      .cell.blank { background: #fbbf24; color: #78350f; }
+      .cell.blank span { font-size: 1.2em; line-height: 1; }
+      .cell.done { background: #14532d; color: #4ade80; }
       .cell.fail { background: #ef4444; color: #450a0a; }
       #kb {
         display: grid;
-        gap: 5px;
+        gap: 4px;
         width: 100%;
-        max-width: 560px;
-        padding: 6px;
-        padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        max-width: 640px;
+        padding: 4px;
+        /* always reserve room for Android's navigation bar / gesture area */
+        padding-bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), 26px));
       }
-      .kbrow { display: grid; gap: 5px; }
+      .kbrow { display: grid; gap: 4px; }
       .key {
         border: 0;
         border-radius: 8px;
         background: #334155;
         color: #f1f5f9;
         font-weight: 700;
-        font-size: clamp(0.9rem, 4.5vw, 1.25rem);
-        padding: 0.65rem 0;
+        font-size: clamp(0.85rem, 4vw, 1.1rem);
+        padding: 0.5rem 0;
         font-family: inherit;
       }
       .key:active { background: #fbbf24; color: #78350f; }
@@ -113,98 +116,140 @@
       .sub { color: #94a3b8; font-size: 0.85rem; max-width: 22rem; }
       #flash {
         position: fixed;
-        top: 50%; left: 50%;
+        top: 42%; left: 50%;
         transform: translate(-50%,-50%);
-        font-size: 2.2rem;
+        font-size: 2.4rem;
         font-weight: 800;
         pointer-events: none;
         opacity: 0;
+        z-index: 10;
+        text-align: center;
+        text-shadow: 0 2px 12px #000000cc;
       }
-      #flash.show { animation: pop 0.7s ease-out; }
+      #flash .big { font-size: 6rem; display: block; }
+      #flash.show { animation: pop 2.2s ease-out; }
       @keyframes pop {
         0% { opacity: 1; transform: translate(-50%,-50%) scale(0.8); }
         100% { opacity: 0; transform: translate(-50%,-50%) scale(1.4); }
       }
+      #win {
+        position: fixed;
+        inset: 0;
+        background: #0f172aee;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        text-align: center;
+        z-index: 20;
+      }
+      #win h2 { font-size: 1.6rem; margin: 0; }
     </style>
   </head>
   <body>
     <div id="menu">
-      <h1>Letter Quest</h1>
+      <h1 style="font-size:1.4rem; margin:0;">Letter Quest</h1>
       <button class="mode" id="btnSeq">A till Ö</button>
       <button class="mode" id="btnHidden">Gissa bokstaven</button>
       <button class="mode" id="btnRandom">Spel 3: Slumpmässigt</button>
       <p class="sub">
-        A till Ö: tryck på den lysande bokstaven. Gissa bokstaven: alla bokstäver syns utom
-        den du ska trycka på. Spel 3: Slumpmässigt: bokstaven lyser bara ibland, slumpmässigt
-        varje omgång. Eget tangentbord i appen fungerar alltid på Android.
+        A till Ö: bokstäverna ligger i ordning och markeringen vandrar från A till Ö.
+        Gissa bokstaven: likadant, men bokstaven visas bara som en tom ruta.
+        Spel 3: Slumpmässigt: en slumpmässig bokstav väljs och visas bara ibland.
       </p>
     </div>
 
     <div id="game" style="display:none; flex-direction:column; width:100%; height:100%; align-items:center;">
-      <button id="back" aria-label="Tillbaka">←</button>
-      <h1 id="title">Letter Quest</h1>
-      <div id="hud">Rätt: <b id="score">0</b> Fel: <b id="errors">0</b></div>
+      <div id="topbar">
+        <button id="backBtn">←</button>
+        <h1 id="title"></h1>
+        <div id="hud">Fel: <b id="errors">0</b></div>
+      </div>
       <div id="grid"></div>
       <div id="kb"></div>
+    </div>
+
+    <div id="win">
+      <h2>Klart! 🎉</h2>
+      <p id="winStats" style="margin:0; color:#94a3b8;"></p>
+      <button class="mode" id="winBack">Till startsidan</button>
     </div>
     <div id="flash"></div>
 
     <script>
-      const ALL = "ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ".split("");
-      const ROWS = ["QWERTYUIPÅ", "ASDFGHJKLÄÖ", "ZXCVBNM"];
+      const ORDER = "ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ".split("");
+      // 29 letters: rows of 6,6,6,6,5 on the board
+      const GRID_COLS = 6;
+      const ROWS = ["QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM"];
+      const MODE_TITLES = {
+        seq: "A till Ö",
+        hidden: "Gissa bokstaven",
+        random: "Spel 3: Slumpmässigt",
+      };
       let state = null;
+      let uiToken = 0; // invalidates stale timeouts after leaving a game
 
       const menu = document.getElementById("menu");
       const game = document.getElementById("game");
       const gridEl = document.getElementById("grid");
       const kbEl = document.getElementById("kb");
       const flashEl = document.getElementById("flash");
-      const scoreEl = document.getElementById("score");
       const errEl = document.getElementById("errors");
       const titleEl = document.getElementById("title");
+      const winEl = document.getElementById("win");
 
-      const MODE_TITLES = {
-        seq: "A till Ö",
-        hidden: "Gissa bokstaven",
-        random: "Spel 3: Slumpmässigt",
-      };
+      function showMenu() {
+        uiToken++;
+        state = null;
+        game.style.display = "none";
+        winEl.style.display = "none";
+        menu.style.display = "flex";
+        if (history.state && history.state.view !== "menu") history.pushState({ view: "menu" }, "");
+      }
+
+      function shuffled(letters) {
+        const result = letters.slice();
+        for (let i = result.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [result[i], result[j]] = [result[j], result[i]];
+        }
+        return result;
+      }
 
       function start(mode) {
-        const letters = ALL.slice();
-        // shuffle, take 16 for a 4x4 grid
-        for (let i = letters.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [letters[i], letters[j]] = [letters[j], letters[i]];
-        }
-        const grid = letters.slice(0, 16);
-        state = { mode, grid, target: null, score: 0, errors: 0, locked: false };
+        const order = mode === "random" ? shuffled(ORDER) : ORDER.slice();
+        state = {
+          mode,
+          order,
+          idx: 0,
+          errors: 0,
+          locked: false,
+          reveal: mode === "seq" || (mode === "random" && Math.random() < 0.5),
+        };
         menu.style.display = "none";
+        winEl.style.display = "none";
         game.style.display = "flex";
         titleEl.textContent = MODE_TITLES[mode];
-        scoreEl.textContent = "0";
         errEl.textContent = "0";
         buildGrid();
         buildKb();
-        nextRound();
-      }
-
-      function backToMenu() {
-        state = null;
-        game.style.display = "none";
-        menu.style.display = "flex";
+        if (!history.state || history.state.view !== "game") history.pushState({ view: "game" }, "");
+        highlight();
       }
 
       function buildGrid() {
-        gridEl.style.gridTemplateColumns = "repeat(4, 1fr)";
-        gridEl.style.gridTemplateRows = "repeat(4, 1fr)";
+        const rows = Math.ceil(ORDER.length / GRID_COLS);
+        gridEl.style.gridTemplateColumns = "repeat(" + GRID_COLS + ", 1fr)";
+        gridEl.style.gridTemplateRows = "repeat(" + rows + ", 1fr)";
         gridEl.innerHTML = "";
-        state.cells = {};
-        state.grid.forEach((ch) => {
+        state.cells = [];
+        ORDER.forEach((ch, i) => {
           const d = document.createElement("div");
           d.className = "cell";
           d.textContent = ch;
           gridEl.appendChild(d);
-          state.cells[ch] = d;
+          state.cells.push(d);
         });
       }
 
@@ -215,10 +260,7 @@
           const r = document.createElement("div");
           r.className = "kbrow";
           r.style.gridTemplateColumns = "repeat(" + row.length + ", 1fr)";
-          if (idx === ROWS.length - 1) {
-            r.style.gridTemplateColumns = "1fr 1fr 1fr 1fr 1fr 1fr 1fr";
-            r.style.padding = "0 8%";
-          }
+          if (idx === ROWS.length - 1) r.style.padding = "0 12%";
           row.split("").forEach((ch) => {
             const b = document.createElement("button");
             b.className = "key";
@@ -230,29 +272,28 @@
         });
       }
 
-      function nextRound() {
-        state.locked = false;
-        Object.values(state.cells).forEach((c) => (c.className = "cell"));
-        const options = state.grid.slice();
-        const target = options[Math.floor(Math.random() * options.length)];
-        state.target = target;
-        if (state.mode === "seq") {
-          const cell = state.cells[target];
-          void cell.offsetWidth; // restart transition
-          cell.className = "cell lit";
-        } else if (state.mode === "random") {
-          // 50% chance that the target letter lights up this round
-          if (Math.random() < 0.5) {
-            const cell = state.cells[target];
-            void cell.offsetWidth;
+      function highlight() {
+        const completed = new Set(state.order.slice(0, state.idx));
+        state.cells.forEach((c, i) => {
+          c.textContent = ORDER[i];
+          if (completed.has(ORDER[i])) c.className = "cell done";
+          else c.className = "cell";
+        });
+        if (state.idx < state.order.length) {
+          const expected = state.order[state.idx];
+          const cell = state.cells[ORDER.indexOf(expected)];
+          if (state.mode === "seq" || (state.mode === "random" && state.reveal)) {
             cell.className = "cell lit";
+            cell.textContent = expected;
+          } else {
+            cell.className = "cell blank";
+            cell.innerHTML = '<span>?</span>';
           }
         }
-        // mode "hidden": all cells stay dim, target is simply not revealed
       }
 
-      function flash(text, ok) {
-        flashEl.textContent = text;
+      function flash(html, ok) {
+        flashEl.innerHTML = html;
         flashEl.style.color = ok ? "#22c55e" : "#ef4444";
         flashEl.classList.remove("show");
         void flashEl.offsetWidth;
@@ -261,30 +302,52 @@
 
       function press(ch) {
         if (!state || state.locked) return;
-        state.locked = true;
-        const cell = state.cells[ch];
-        if (ch === state.target) {
-          state.score++;
-          scoreEl.textContent = state.score;
-          if (cell) cell.className = "cell ok";
+        const expected = state.order[state.idx];
+        if (ch === expected) {
+          state.locked = true;
           flash(ch, true);
-          setTimeout(nextRound, 650);
+          state.idx++;
+          if (state.idx >= state.order.length) {
+            highlight();
+            setTimeout(() => {
+              if (!state) return;
+              game.style.display = "none";
+              document.getElementById("winStats").textContent =
+                "Antal fel: " + state.errors;
+              winEl.style.display = "flex";
+              state = null;
+            }, 600);
+          } else {
+            if (state.mode === "random") state.reveal = Math.random() < 0.5;
+            highlight();
+            setTimeout(() => { if (state) state.locked = false; }, 200);
+          }
         } else {
           state.errors++;
           errEl.textContent = state.errors;
-          if (cell) cell.className = "cell fail";
-          // reveal the correct one
-          const t = state.cells[state.target];
-          if (t && t.className !== "cell ok") t.className = "cell lit";
-          flash(ch + " ✗ " + state.target, false);
-          setTimeout(nextRound, 1100);
+          const cell = state.cells[ORDER.indexOf(expected)];
+          cell.className = "cell fail";
+          flash('<span class="big">' + expected + "</span>", false);
+          state.locked = true;
+          setTimeout(() => {
+            if (!state) return;
+            state.locked = false;
+            highlight();
+          }, 2300);
         }
       }
 
       document.getElementById("btnSeq").addEventListener("click", () => start("seq"));
       document.getElementById("btnHidden").addEventListener("click", () => start("hidden"));
       document.getElementById("btnRandom").addEventListener("click", () => start("random"));
-      document.getElementById("back").addEventListener("click", backToMenu);
+      document.getElementById("backBtn").addEventListener("click", showMenu);
+      document.getElementById("winBack").addEventListener("click", showMenu);
+
+      // Browser back button returns to the start page
+      history.replaceState({ view: "menu" }, "");
+      window.addEventListener("popstate", () => {
+        if (!history.state || history.state.view !== "game") showMenu();
+      });
     </script>
   </body>
 </html>

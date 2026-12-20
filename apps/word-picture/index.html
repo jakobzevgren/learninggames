@@ -24,7 +24,15 @@
       main { width: 100%; max-width: 32rem; text-align: center; }
       h1 { font-size: 1.6rem; margin: 0 0 0.5rem; }
       p { color: #94a3b8; }
-      .picture { display: block; width: 100%; max-width: 16rem; height: auto; margin: 1rem auto; }
+      .picture {
+        min-height: 10rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: clamp(5rem, 20vw, 8rem);
+        line-height: 1;
+        margin: 1rem auto;
+      }
       form { display: flex; flex-direction: column; gap: 0.8rem; align-items: center; }
       .letters { display: flex; gap: 0.5rem; justify-content: center; }
       .letter-input {
@@ -61,22 +69,7 @@
     <main>
       <h1>Gissa ordet</h1>
       <p>Vilket ord med tre bokstäver visas på bilden?</p>
-      <svg class="picture" viewBox="0 0 240 240" role="img" aria-label="Tecknad sol med ansikte">
-        <g stroke="#F59E0B" stroke-width="8" stroke-linecap="round">
-          <line x1="120" y1="20" x2="120" y2="45" />
-          <line x1="120" y1="220" x2="120" y2="195" />
-          <line x1="20" y1="120" x2="45" y2="120" />
-          <line x1="220" y1="120" x2="195" y2="120" />
-          <line x1="45" y1="45" x2="65" y2="65" />
-          <line x1="195" y1="45" x2="175" y2="65" />
-          <line x1="45" y1="195" x2="65" y2="175" />
-          <line x1="195" y1="195" x2="175" y2="175" />
-        </g>
-        <circle cx="120" cy="120" r="55" fill="#FBBF24" stroke="#78350F" stroke-width="6" />
-        <circle cx="100" cy="110" r="6" fill="#78350F" />
-        <circle cx="140" cy="110" r="6" fill="#78350F" />
-        <path d="M95 135 Q120 155 145 135" fill="none" stroke="#78350F" stroke-width="6" stroke-linecap="round" />
-      </svg>
+      <div class="picture" id="picture" role="img" aria-label="Bild att gissa"></div>
       <form id="guessForm">
         <div class="letters">
           <input class="letter-input" id="letter1" maxlength="1" autocomplete="off" aria-label="Första bokstaven" />
@@ -89,44 +82,82 @@
       <p id="feedback" aria-live="polite"></p>
     </main>
     <script>
-      const answer = "SOL";
+      const words = [
+        { word: "SOL", emoji: "☀️" },
+        { word: "HUS", emoji: "🏠" },
+        { word: "BIL", emoji: "🚗" },
+        { word: "BOK", emoji: "📖" },
+        { word: "APA", emoji: "🐵" },
+        { word: "MUS", emoji: "🐭" },
+        { word: "ORM", emoji: "🐍" },
+        { word: "RÄV", emoji: "🦊" },
+        { word: "VAL", emoji: "🐋" },
+        { word: "TÅG", emoji: "🚂" },
+      ];
+      let index = 0;
+      let solved = false;
       const form = document.getElementById("guessForm");
       const feedback = document.getElementById("feedback");
+      const picture = document.getElementById("picture");
+      const nextBtn = document.getElementById("resetBtn");
       const inputs = Array.from(document.querySelectorAll(".letter-input"));
 
-      inputs.forEach((input, index) => {
+      function showWord() {
+        solved = false;
+        picture.textContent = words[index].emoji;
+        inputs.forEach((input) => {
+          input.value = "";
+          input.disabled = false;
+        });
+        feedback.textContent = "";
+        feedback.className = "";
+        nextBtn.textContent = "Prova igen";
+        inputs[0].focus();
+      }
+
+      inputs.forEach((input, inputIndex) => {
         input.addEventListener("input", () => {
           input.value = input.value.replace(/[^A-Za-zÅÄÖåäö]/g, "").toUpperCase();
-          if (input.value && index < inputs.length - 1) inputs[index + 1].focus();
+          if (input.value && inputIndex < inputs.length - 1) inputs[inputIndex + 1].focus();
         });
         input.addEventListener("keydown", (event) => {
-          if (event.key === "Backspace" && !input.value && index > 0) inputs[index - 1].focus();
+          if (event.key === "Backspace" && !input.value && inputIndex > 0) inputs[inputIndex - 1].focus();
         });
       });
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
+        if (solved) return;
         const guess = inputs.map((input) => input.value.toUpperCase()).join("");
         if (guess.length < 3) {
           feedback.textContent = "Fyll i alla tre bokstäverna.";
           feedback.className = "error";
-        } else if (guess === answer) {
-          feedback.textContent = "Rätt! Ordet är SOL.";
+        } else if (guess === words[index].word) {
+          solved = true;
+          feedback.textContent = `Rätt! Ordet är ${words[index].word}.`;
           feedback.className = "success";
+          inputs.forEach((input) => { input.disabled = true; });
+          nextBtn.textContent = "Nästa ord";
+          nextBtn.focus();
         } else {
           feedback.textContent = "Fel! Försök igen.";
           feedback.className = "error";
         }
       });
 
-      document.getElementById("resetBtn").addEventListener("click", () => {
-        inputs.forEach((input) => { input.value = ""; });
-        feedback.textContent = "";
-        feedback.className = "";
-        inputs[0].focus();
+      nextBtn.addEventListener("click", () => {
+        if (solved) {
+          index = (index + 1) % words.length;
+          showWord();
+        } else {
+          inputs.forEach((input) => { input.value = ""; });
+          feedback.textContent = "";
+          feedback.className = "";
+          inputs[0].focus();
+        }
       });
 
-      inputs[0].focus();
+      showWord();
     </script>
   </body>
 </html>

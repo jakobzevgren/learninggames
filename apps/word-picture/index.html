@@ -24,6 +24,7 @@
       main { width: 100%; max-width: 32rem; text-align: center; }
       h1 { font-size: 1.6rem; margin: 0 0 0.5rem; }
       p { color: #94a3b8; }
+      a.back { display: inline-block; margin-bottom: 1rem; color: #fbbf24; font-weight: 700; text-decoration: none; }
       .picture {
         min-height: 10rem;
         display: flex;
@@ -33,21 +34,37 @@
         line-height: 1;
         margin: 1rem auto;
       }
-      form { display: flex; flex-direction: column; gap: 0.8rem; align-items: center; }
-      .letters { display: flex; gap: 0.5rem; justify-content: center; }
-      .letter-input {
+      .letters { display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 1rem; }
+      .letter-box {
         width: 3.2rem;
         height: 3.6rem;
-        text-align: center;
-        font-size: 1.8rem;
-        font-weight: 700;
-        border: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         border-radius: 10px;
         background: #1e293b;
         color: #f8fafc;
-        text-transform: uppercase;
+        font-size: 1.8rem;
+        font-weight: 700;
       }
-      .letter-input:focus { outline: 3px solid #fbbf24; }
+      .letter-box.correct { background: #22c55e; color: #052e16; }
+      .letter-box.wrong { background: #ef4444; color: #450a0a; }
+      .letter-box.hint { background: #fbbf24; color: #78350f; }
+      #kb { display: grid; gap: 4px; width: 100%; max-width: 32rem; margin: 0 auto 1rem; }
+      .kbrow { display: grid; gap: 4px; }
+      .key {
+        border: 0;
+        border-radius: 8px;
+        background: #334155;
+        color: #f1f5f9;
+        font-weight: 700;
+        font-size: clamp(1rem, 4vw, 1.4rem);
+        padding: 0.6rem 0;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .key:active { background: #fbbf24; color: #78350f; }
+      .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
       button {
         border: 0;
         border-radius: 10px;
@@ -60,10 +77,26 @@
         cursor: pointer;
       }
       button.secondary { background: #334155; color: #f1f5f9; }
-      a.back { display: inline-block; margin-bottom: 1rem; color: #fbbf24; font-weight: 700; text-decoration: none; }
       #feedback { min-height: 1.5rem; margin: 0.5rem 0 0; font-weight: 700; }
       #feedback.success { color: #22c55e; }
       #feedback.error { color: #ef4444; }
+      #hintFlash {
+        position: fixed;
+        top: 42%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 6rem;
+        font-weight: 800;
+        color: #fbbf24;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 10;
+      }
+      #hintFlash.show { animation: pop 1.2s ease-out; }
+      @keyframes pop {
+        0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+      }
     </style>
   </head>
   <body>
@@ -72,17 +105,21 @@
       <h1>Gissa ordet</h1>
       <p>Vilket ord med tre bokstäver visas på bilden?</p>
       <div class="picture" id="picture" role="img" aria-label="Bild att gissa"></div>
-      <form id="guessForm">
-        <div class="letters">
-          <input class="letter-input" id="letter1" maxlength="1" autocomplete="off" aria-label="Första bokstaven" />
-          <input class="letter-input" id="letter2" maxlength="1" autocomplete="off" aria-label="Andra bokstaven" />
-          <input class="letter-input" id="letter3" maxlength="1" autocomplete="off" aria-label="Tredje bokstaven" />
-        </div>
-        <button type="submit">Gissa</button>
+      <div class="letters">
+        <div class="letter-box" id="box1"></div>
+        <div class="letter-box" id="box2"></div>
+        <div class="letter-box" id="box3"></div>
+      </div>
+      <div id="kb"></div>
+      <div class="actions">
+        <button type="button" id="guessBtn">Gissa</button>
+        <button type="button" class="secondary" id="hintBtn">Ledtråd</button>
+        <button type="button" class="secondary" id="deleteBtn">Radera</button>
         <button type="button" class="secondary" id="resetBtn">Prova igen</button>
-      </form>
+      </div>
       <p id="feedback" aria-live="polite"></p>
     </main>
+    <div id="hintFlash" aria-hidden="true"></div>
     <script>
       const words = [
         { word: "SOL", emoji: "☀️" },
@@ -96,41 +133,53 @@
         { word: "VAL", emoji: "🐋" },
         { word: "TÅG", emoji: "🚂" },
       ];
+      const ROWS = ["QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM"];
       let index = 0;
       let solved = false;
-      const form = document.getElementById("guessForm");
-      const feedback = document.getElementById("feedback");
+      let values = ["", "", ""];
+      let hintIndex = -1;
       const picture = document.getElementById("picture");
+      const boxes = [1, 2, 3].map((number) => document.getElementById("box" + number));
+      const kbEl = document.getElementById("kb");
+      const feedback = document.getElementById("feedback");
+      const hintFlash = document.getElementById("hintFlash");
       const nextBtn = document.getElementById("resetBtn");
-      const inputs = Array.from(document.querySelectorAll(".letter-input"));
 
-      function showWord() {
-        solved = false;
-        picture.textContent = words[index].emoji;
-        inputs.forEach((input) => {
-          input.value = "";
-          input.disabled = false;
-        });
+      function clearFeedback() {
         feedback.textContent = "";
         feedback.className = "";
-        nextBtn.textContent = "Prova igen";
-        inputs[0].focus();
       }
 
-      inputs.forEach((input, inputIndex) => {
-        input.addEventListener("input", () => {
-          input.value = input.value.replace(/[^A-Za-zÅÄÖåäö]/g, "").toUpperCase();
-          if (input.value && inputIndex < inputs.length - 1) inputs[inputIndex + 1].focus();
-        });
-        input.addEventListener("keydown", (event) => {
-          if (event.key === "Backspace" && !input.value && inputIndex > 0) inputs[inputIndex - 1].focus();
-        });
-      });
+      function hideHintFlash() {
+        hintFlash.classList.remove("show");
+      }
 
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
+      function showHintFlash(letter) {
+        hintFlash.textContent = letter;
+        hintFlash.classList.remove("show");
+        void hintFlash.offsetWidth;
+        hintFlash.classList.add("show");
+      }
+
+      function render() {
+        const expected = words[index].word;
+        boxes.forEach((box, boxIndex) => {
+          box.className = "letter-box";
+          if (values[boxIndex]) {
+            box.textContent = values[boxIndex];
+            box.classList.add(values[boxIndex] === expected[boxIndex] ? "correct" : "wrong");
+          } else if (boxIndex === hintIndex) {
+            box.textContent = expected[boxIndex];
+            box.classList.add("hint");
+          } else {
+            box.textContent = "";
+          }
+        });
+      }
+
+      function evaluate() {
         if (solved) return;
-        const guess = inputs.map((input) => input.value.toUpperCase()).join("");
+        const guess = values.join("");
         if (guess.length < 3) {
           feedback.textContent = "Fyll i alla tre bokstäverna.";
           feedback.className = "error";
@@ -138,27 +187,104 @@
           solved = true;
           feedback.textContent = `Rätt! Ordet är ${words[index].word}.`;
           feedback.className = "success";
-          inputs.forEach((input) => { input.disabled = true; });
           nextBtn.textContent = "Nästa ord";
           nextBtn.focus();
         } else {
           feedback.textContent = "Fel! Försök igen.";
           feedback.className = "error";
         }
-      });
+      }
 
+      function pressLetter(letter) {
+        if (solved) return;
+        const boxIndex = values.findIndex((value) => !value);
+        if (boxIndex === -1) return;
+        values[boxIndex] = letter;
+        hintIndex = -1;
+        hideHintFlash();
+        clearFeedback();
+        render();
+        if (values.every((value) => value)) evaluate();
+      }
+
+      function deleteLetter() {
+        if (solved) return;
+        for (let i = values.length - 1; i >= 0; i--) {
+          if (values[i]) {
+            values[i] = "";
+            break;
+          }
+        }
+        hintIndex = -1;
+        hideHintFlash();
+        clearFeedback();
+        render();
+      }
+
+      function clearAll() {
+        values = ["", "", ""];
+        hintIndex = -1;
+        hideHintFlash();
+        clearFeedback();
+        render();
+      }
+
+      function showHint() {
+        if (solved) return;
+        const boxIndex = values.findIndex((value) => !value);
+        if (boxIndex === -1) {
+          feedback.textContent = "Alla rutor är fyllda.";
+          feedback.className = "error";
+          return;
+        }
+        clearFeedback();
+        hintIndex = boxIndex;
+        render();
+        showHintFlash(words[index].word[boxIndex]);
+      }
+
+      function showWord() {
+        solved = false;
+        picture.textContent = words[index].emoji;
+        values = ["", "", ""];
+        hintIndex = -1;
+        hideHintFlash();
+        clearFeedback();
+        nextBtn.textContent = "Prova igen";
+        render();
+      }
+
+      function buildKeyboard() {
+        kbEl.innerHTML = "";
+        ROWS.forEach((row, rowIndex) => {
+          const rowEl = document.createElement("div");
+          rowEl.className = "kbrow";
+          rowEl.style.gridTemplateColumns = `repeat(${row.length}, 1fr)`;
+          if (rowIndex === ROWS.length - 1) rowEl.style.padding = "0 12%";
+          row.split("").forEach((letter) => {
+            const button = document.createElement("button");
+            button.className = "key";
+            button.textContent = letter;
+            button.addEventListener("click", () => pressLetter(letter));
+            rowEl.appendChild(button);
+          });
+          kbEl.appendChild(rowEl);
+        });
+      }
+
+      document.getElementById("guessBtn").addEventListener("click", evaluate);
+      document.getElementById("hintBtn").addEventListener("click", showHint);
+      document.getElementById("deleteBtn").addEventListener("click", deleteLetter);
       nextBtn.addEventListener("click", () => {
         if (solved) {
           index = (index + 1) % words.length;
           showWord();
         } else {
-          inputs.forEach((input) => { input.value = ""; });
-          feedback.textContent = "";
-          feedback.className = "";
-          inputs[0].focus();
+          clearAll();
         }
       });
 
+      buildKeyboard();
       showWord();
     </script>
   </body>

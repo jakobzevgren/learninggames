@@ -50,8 +50,8 @@
       }
       .letter-box.correct { background: #22c55e; color: #052e16; }
       .letter-box.wrong { background: #ef4444; color: #450a0a; }
-      .letter-box.hint { background: #fbbf24; color: #78350f; }
       .letter-box.active { outline: 3px solid #fbbf24; }
+      .keyboard-wrap { position: relative; }
       #kb { display: grid; gap: 4px; width: 100%; max-width: 32rem; margin: -0.5rem auto 0.5rem; }
       .kbrow { display: grid; gap: 4px; }
       .key {
@@ -85,21 +85,21 @@
       #feedback.success { color: #22c55e; }
       #feedback.error { color: #ef4444; }
       #hintFlash {
-        position: fixed;
-        top: 42%;
+        position: absolute;
+        top: -3rem;
         left: 50%;
-        transform: translate(-50%, -50%);
-        font-size: 6rem;
+        transform: translateX(-50%);
+        font-size: 4rem;
         font-weight: 800;
         color: #fbbf24;
         pointer-events: none;
         opacity: 0;
         z-index: 10;
       }
-      #hintFlash.show { animation: pop 1.2s ease-out; }
-      @keyframes pop {
-        0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
-        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+      #hintFlash.show { animation: hintPop 1.2s ease-out; }
+      @keyframes hintPop {
+        0% { opacity: 1; transform: translateX(-50%) scale(0.8); }
+        100% { opacity: 0; transform: translateX(-50%) scale(1.4); }
       }
     </style>
   </head>
@@ -114,7 +114,10 @@
         <div class="letter-box" id="box2"></div>
         <div class="letter-box" id="box3"></div>
       </div>
-      <div id="kb"></div>
+      <div class="keyboard-wrap">
+        <div id="kb"></div>
+        <div id="hintFlash" aria-hidden="true"></div>
+      </div>
       <p id="feedback" aria-live="polite"></p>
       <div class="actions">
         <button type="button" class="secondary" id="hintBtn">Ledtråd</button>
@@ -122,7 +125,6 @@
         <button type="button" class="secondary" id="resetBtn">Prova igen</button>
       </div>
     </main>
-    <div id="hintFlash" aria-hidden="true"></div>
     <script>
       const words = [
         { word: "SOL", emoji: "☀️" },
@@ -140,7 +142,6 @@
       let index = 0;
       let solved = false;
       let values = ["", "", ""];
-      let hintIndex = -1;
       let activeIndex = 0;
       const picture = document.getElementById("picture");
       const boxes = [1, 2, 3].map((number) => document.getElementById("box" + number));
@@ -174,9 +175,6 @@
           if (values[boxIndex]) {
             box.textContent = values[boxIndex];
             box.classList.add(values[boxIndex] === expected[boxIndex] ? "correct" : "wrong");
-          } else if (boxIndex === hintIndex) {
-            box.textContent = expected[boxIndex];
-            box.classList.add("hint");
           } else {
             box.textContent = "";
           }
@@ -211,7 +209,6 @@
         if (solved) return;
         values[activeIndex] = letter;
         activeIndex = Math.min(activeIndex + 1, boxes.length - 1);
-        hintIndex = -1;
         hideHintFlash();
         clearFeedback();
         render();
@@ -227,7 +224,6 @@
             break;
           }
         }
-        hintIndex = -1;
         hideHintFlash();
         clearFeedback();
         render();
@@ -235,7 +231,6 @@
 
       function clearAll() {
         values = ["", "", ""];
-        hintIndex = -1;
         activeIndex = 0;
         hideHintFlash();
         clearFeedback();
@@ -251,7 +246,6 @@
           return;
         }
         clearFeedback();
-        hintIndex = boxIndex;
         activeIndex = boxIndex;
         render();
         showHintFlash(words[index].word[boxIndex]);
@@ -261,7 +255,6 @@
         solved = false;
         picture.textContent = words[index].emoji;
         values = ["", "", ""];
-        hintIndex = -1;
         activeIndex = 0;
         hintBtn.disabled = false;
         deleteBtn.disabled = false;
@@ -295,7 +288,6 @@
         box.addEventListener("click", () => {
           if (solved) return;
           activeIndex = boxIndex;
-          hintIndex = -1;
           hideHintFlash();
           clearFeedback();
           render();

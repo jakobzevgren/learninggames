@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Letter Quest</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        color: #f1f5f9;
+        background: #0f172a;
+        touch-action: manipulation;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        background: #0f172a;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      h1 { font-size: 1.1rem; margin: 0.4rem 0 0; letter-spacing: 0.05em; }
+      #hud {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.85rem;
+        color: #94a3b8;
+        margin: 0.25rem 0;
+      }
+      #hud b { color: #f8fafc; }
+      #back {
+        align-self: flex-start;
+        margin: 0.4rem;
+        border: 0;
+        background: transparent;
+        color: #fbbf24;
+        font-size: 2.5rem;
+        line-height: 1;
+        padding: 0.3rem 0.8rem;
+        cursor: pointer;
+      }
+      #back:active { color: #f8fafc; }
+      #grid {
+        display: grid;
+        gap: 6px;
+        padding: 6px;
+        flex: 1;
+        width: 100%;
+        max-width: 560px;
+      }
+      .cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: #1e293b;
+        color: #64748b;
+        font-weight: 700;
+        font-size: clamp(1rem, 6vw, 1.6rem);
+        transition: background 0.12s, color 0.12s, transform 0.12s;
+      }
+      .cell.lit {
+        background: #fbbf24;
+        color: #78350f;
+        transform: scale(1.06);
+        box-shadow: 0 0 14px #fbbf24aa;
+      }
+      .cell.ok { background: #22c55e; color: #052e16; }
+      .cell.fail { background: #ef4444; color: #450a0a; }
+      #kb {
+        display: grid;
+        gap: 5px;
+        width: 100%;
+        max-width: 560px;
+        padding: 6px;
+        padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+      }
+      .kbrow { display: grid; gap: 5px; }
+      .key {
+        border: 0;
+        border-radius: 8px;
+        background: #334155;
+        color: #f1f5f9;
+        font-weight: 700;
+        font-size: clamp(0.9rem, 4.5vw, 1.25rem);
+        padding: 0.65rem 0;
+        font-family: inherit;
+      }
+      .key:active { background: #fbbf24; color: #78350f; }
+      #menu {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        text-align: center;
+        padding: 1rem;
+      }
+      button.mode {
+        border: 0;
+        border-radius: 12px;
+        background: #fbbf24;
+        color: #78350f;
+        font-weight: 700;
+        font-size: 1rem;
+        padding: 0.8rem 1.4rem;
+        font-family: inherit;
+      }
+      .sub { color: #94a3b8; font-size: 0.85rem; max-width: 22rem; }
+      #flash {
+        position: fixed;
+        top: 50%; left: 50%;
+        transform: translate(-50%,-50%);
+        font-size: 2.2rem;
+        font-weight: 800;
+        pointer-events: none;
+        opacity: 0;
+      }
+      #flash.show { animation: pop 0.7s ease-out; }
+      @keyframes pop {
+        0% { opacity: 1; transform: translate(-50%,-50%) scale(0.8); }
+        100% { opacity: 0; transform: translate(-50%,-50%) scale(1.4); }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="menu">
+      <h1>Letter Quest</h1>
+      <button class="mode" id="btnSeq">A till Ö</button>
+      <button class="mode" id="btnHidden">Gissa bokstaven</button>
+      <button class="mode" id="btnRandom">Spel 3: Slumpmässigt</button>
+      <p class="sub">
+        A till Ö: tryck på den lysande bokstaven. Gissa bokstaven: alla bokstäver syns utom
+        den du ska trycka på. Spel 3: Slumpmässigt: bokstaven lyser bara ibland, slumpmässigt
+        varje omgång. Eget tangentbord i appen fungerar alltid på Android.
+      </p>
+    </div>
+
+    <div id="game" style="display:none; flex-direction:column; width:100%; height:100%; align-items:center;">
+      <button id="back" aria-label="Tillbaka">←</button>
+      <h1 id="title">Letter Quest</h1>
+      <div id="hud">Rätt: <b id="score">0</b> Fel: <b id="errors">0</b></div>
+      <div id="grid"></div>
+      <div id="kb"></div>
+    </div>
+    <div id="flash"></div>
+
+    <script>
+      const ALL = "ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ".split("");
+      const ROWS = ["QWERTYUIPÅ", "ASDFGHJKLÄÖ", "ZXCVBNM"];
+      let state = null;
+
+      const menu = document.getElementById("menu");
+      const game = document.getElementById("game");
+      const gridEl = document.getElementById("grid");
+      const kbEl = document.getElementById("kb");
+      const flashEl = document.getElementById("flash");
+      const scoreEl = document.getElementById("score");
+      const errEl = document.getElementById("errors");
+      const titleEl = document.getElementById("title");
+
+      const MODE_TITLES = {
+        seq: "A till Ö",
+        hidden: "Gissa bokstaven",
+        random: "Spel 3: Slumpmässigt",
+      };
+
+      function start(mode) {
+        const letters = ALL.slice();
+        // shuffle, take 16 for a 4x4 grid
+        for (let i = letters.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [letters[i], letters[j]] = [letters[j], letters[i]];
+        }
+        const grid = letters.slice(0, 16);
+        state = { mode, grid, target: null, score: 0, errors: 0, locked: false };
+        menu.style.display = "none";
+        game.style.display = "flex";
+        titleEl.textContent = MODE_TITLES[mode];
+        scoreEl.textContent = "0";
+        errEl.textContent = "0";
+        buildGrid();
+        buildKb();
+        nextRound();
+      }
+
+      function backToMenu() {
+        state = null;
+        game.style.display = "none";
+        menu.style.display = "flex";
+      }
+
+      function buildGrid() {
+        gridEl.style.gridTemplateColumns = "repeat(4, 1fr)";
+        gridEl.style.gridTemplateRows = "repeat(4, 1fr)";
+        gridEl.innerHTML = "";
+        state.cells = {};
+        state.grid.forEach((ch) => {
+          const d = document.createElement("div");
+          d.className = "cell";
+          d.textContent = ch;
+          gridEl.appendChild(d);
+          state.cells[ch] = d;
+        });
+      }
+
+      function buildKb() {
+        kbEl.innerHTML = "";
+        kbEl.style.gridTemplateRows = "repeat(3, auto)";
+        ROWS.forEach((row, idx) => {
+          const r = document.createElement("div");
+          r.className = "kbrow";
+          r.style.gridTemplateColumns = "repeat(" + row.length + ", 1fr)";
+          if (idx === ROWS.length - 1) {
+            r.style.gridTemplateColumns = "1fr 1fr 1fr 1fr 1fr 1fr 1fr";
+            r.style.padding = "0 8%";
+          }
+          row.split("").forEach((ch) => {
+            const b = document.createElement("button");
+            b.className = "key";
+            b.textContent = ch;
+            b.addEventListener("click", () => press(ch));
+            r.appendChild(b);
+          });
+          kbEl.appendChild(r);
+        });
+      }
+
+      function nextRound() {
+        state.locked = false;
+        Object.values(state.cells).forEach((c) => (c.className = "cell"));
+        const options = state.grid.slice();
+        const target = options[Math.floor(Math.random() * options.length)];
+        state.target = target;
+        if (state.mode === "seq") {
+          const cell = state.cells[target];
+          void cell.offsetWidth; // restart transition
+          cell.className = "cell lit";
+        } else if (state.mode === "random") {
+          // 50% chance that the target letter lights up this round
+          if (Math.random() < 0.5) {
+            const cell = state.cells[target];
+            void cell.offsetWidth;
+            cell.className = "cell lit";
+          }
+        }
+        // mode "hidden": all cells stay dim, target is simply not revealed
+      }
+
+      function flash(text, ok) {
+        flashEl.textContent = text;
+        flashEl.style.color = ok ? "#22c55e" : "#ef4444";
+        flashEl.classList.remove("show");
+        void flashEl.offsetWidth;
+        flashEl.classList.add("show");
+      }
+
+      function press(ch) {
+        if (!state || state.locked) return;
+        state.locked = true;
+        const cell = state.cells[ch];
+        if (ch === state.target) {
+          state.score++;
+          scoreEl.textContent = state.score;
+          if (cell) cell.className = "cell ok";
+          flash(ch, true);
+          setTimeout(nextRound, 650);
+        } else {
+          state.errors++;
+          errEl.textContent = state.errors;
+          if (cell) cell.className = "cell fail";
+          // reveal the correct one
+          const t = state.cells[state.target];
+          if (t && t.className !== "cell ok") t.className = "cell lit";
+          flash(ch + " ✗ " + state.target, false);
+          setTimeout(nextRound, 1100);
+        }
+      }
+
+      document.getElementById("btnSeq").addEventListener("click", () => start("seq"));
+      document.getElementById("btnHidden").addEventListener("click", () => start("hidden"));
+      document.getElementById("btnRandom").addEventListener("click", () => start("random"));
+      document.getElementById("back").addEventListener("click", backToMenu);
+    </script>
+  </body>
+</html>

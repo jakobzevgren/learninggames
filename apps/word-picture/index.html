@@ -129,8 +129,7 @@
         <div class="actions">
           <button type="button" class="secondary" id="hintBtn">Ledtråd</button>
           <button type="button" class="secondary" id="deleteBtn">Ta bort</button>
-          <button type="button" class="secondary" id="resetBtn">Prova igen</button>
-          <button type="button" class="secondary" id="nextBtn" disabled>Nästa ord</button>
+          <button type="button" class="secondary" id="nextBtn">Nästa ord</button>
         </div>
       </div>
       <section id="endScreen" hidden>
@@ -177,7 +176,6 @@
       const hintFlash = document.getElementById("hintFlash");
       const hintBtn = document.getElementById("hintBtn");
       const deleteBtn = document.getElementById("deleteBtn");
-      const resetBtn = document.getElementById("resetBtn");
       const nextBtn = document.getElementById("nextBtn");
 
       function shuffled(items) {
@@ -207,18 +205,15 @@
 
       function resetEvaluation() {
         evaluated = false;
-        nextBtn.disabled = true;
         nextBtn.classList.remove("highlight");
         nextBtn.classList.add("secondary");
         nextBtn.textContent = index === deck.length - 1 ? "Slut" : "Nästa ord";
         hintBtn.disabled = false;
         deleteBtn.disabled = false;
-        resetBtn.disabled = false;
       }
 
       function render() {
         const expected = deck[index].word;
-        const allFilled = values.every((value) => value);
         const hasWrong = values.some((value, i) => value && value !== expected[i]);
         boxes.forEach((box, boxIndex) => {
           box.className = "letter-box";
@@ -231,13 +226,6 @@
           if (boxIndex === activeIndex && !solved) box.classList.add("active");
         });
         if (!solved) {
-          if (allFilled && hasWrong) {
-            resetBtn.classList.remove("secondary");
-            resetBtn.classList.add("highlight");
-          } else {
-            resetBtn.classList.remove("highlight");
-            resetBtn.classList.add("secondary");
-          }
           if (hasWrong) {
             hintBtn.disabled = false;
             hintBtn.classList.remove("secondary");
@@ -269,9 +257,6 @@
           hintBtn.classList.remove("highlight");
           hintBtn.classList.add("secondary");
           deleteBtn.disabled = true;
-          resetBtn.disabled = true;
-          resetBtn.classList.remove("highlight");
-          resetBtn.classList.add("secondary");
           nextBtn.classList.remove("secondary");
           nextBtn.classList.add("highlight");
         } else {
@@ -281,7 +266,6 @@
           hintBtn.classList.remove("secondary");
           hintBtn.classList.add("highlight");
           deleteBtn.disabled = false;
-          resetBtn.disabled = false;
           nextBtn.classList.remove("highlight");
           nextBtn.classList.add("secondary");
         }
@@ -311,16 +295,6 @@
             break;
           }
         }
-        hideHintFlash();
-        clearFeedback();
-        render();
-      }
-
-      function clearAll() {
-        values = ["", "", ""];
-        activeIndex = 0;
-        solved = false;
-        resetEvaluation();
         hideHintFlash();
         clearFeedback();
         render();
@@ -407,9 +381,7 @@
 
       document.getElementById("hintBtn").addEventListener("click", showHint);
       document.getElementById("deleteBtn").addEventListener("click", deleteLetter);
-      resetBtn.addEventListener("click", clearAll);
       nextBtn.addEventListener("click", () => {
-        if (nextBtn.disabled || !evaluated) return;
         if (index === deck.length - 1) {
           showEndScreen();
         } else {
